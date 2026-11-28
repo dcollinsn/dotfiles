@@ -20,6 +20,7 @@ if [[ -e /usr/share/zsh/manjaro-zsh-prompt ]]; then
   source /usr/share/zsh/manjaro-zsh-prompt
 fi
 EDITOR=nvim
+LESS=-FRX
 path+=("/opt/nvim/bin")
 
 export PYENV_ROOT="$HOME/.pyenv"

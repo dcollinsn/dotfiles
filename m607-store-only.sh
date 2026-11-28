@@ -4,7 +4,7 @@ set -Eeuo pipefail
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
-Usage: m607-store-only [--printer 1|2] [--copies N] [--name TITLE] [--validate] FILE.pdf
+Usage: m607-store-only [--printer 1|2|3] [--copies N] [--name TITLE] [--validate] FILE.pdf
 Automatically selects the connected saved M607 when exactly one is present.
 --validate checks the request without uploading the PDF or creating a job.
 Stored jobs are public and are released from the printer's control panel.
@@ -37,7 +37,7 @@ while (( $# )); do
     esac
 done
 (( $# == 1 )) || { usage >&2; exit 1; }
-[[ $printer == auto || $printer == 1 || $printer == 2 ]] || die '--printer must be 1 or 2'
+[[ $printer == auto || $printer == 1 || $printer == 2 || $printer == 3 ]] || die '--printer must be 1, 2, or 3'
 [[ $copies =~ ^[1-9][0-9]*$ ]] || die '--copies must be a positive integer'
 [[ -f $1 && -r $1 ]] || die "cannot read file: $1"
 [[ $(head -c 5 -- "$1") == '%PDF-' ]] || die 'export the document as PDF first'
@@ -45,7 +45,7 @@ file=$(realpath -- "$1")
 [[ -n $title ]] || title=$(basename -- "$file")
 for tool in ippfind ipptool; do command -v "$tool" >/dev/null || die "missing $tool; run install_printers.sh"; done
 uris=() queues=()
-for index in 1 2; do
+for index in 1 2 3; do
     [[ $printer == auto || $printer == "$index" ]] || continue
     service_var="M607_${index}_SERVICE"
     queue_var="M607_${index}_QUEUE"
@@ -58,7 +58,7 @@ for index in 1 2; do
     fi
 done
 (( ${#uris[@]} > 0 )) || die 'no matching M607 found; connect USB and check ipp-usb and Avahi'
-(( ${#uris[@]} == 1 )) || die 'multiple M607s found; select --printer 1 or --printer 2'
+(( ${#uris[@]} == 1 )) || die 'multiple M607s found; select --printer 1, --printer 2, or --printer 3'
 printf 'Checking store-only on %s (%s)...\n' "${queues[0]}" "${uris[0]}"
 options=(-T 30 -V 2.0 -t -d "copies=$copies" -d "job_name=$title")
 ipptool "${options[@]}" "${uris[0]}" "$DATA_DIR/printers/m607-validate-storage.ipp" || die 'store-only validation failed; no file was submitted'

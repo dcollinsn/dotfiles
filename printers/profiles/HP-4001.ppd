@@ -14,6 +14,8 @@
 *ShortNickName: "HP 4001 - IPP Everywhere"
 *ColorDevice: False
 *cupsVersion: 2.4
+*% Generate copies in CUPS; the 4001 advertises only 1-99 device copies.
+*cupsManualCopies: True
 *cupsSNMPSupplies: False
 *cupsFilter2: "image/jpeg image/jpeg 0 -"
 *cupsFilter2: "application/vnd.cups-pdf application/pdf 10 -"
