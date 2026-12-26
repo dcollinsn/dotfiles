@@ -140,10 +140,10 @@ return {
         end,
     },
 
-    -- CSV support (replaces csv.vim)
+    -- Load at startup so the CSV ftplugin initializes column patterns before syntax.
     {
         "chrisbra/csv.vim",
-        ft = "csv",
+        lazy = false,
     },
 
     -- Better search highlighting

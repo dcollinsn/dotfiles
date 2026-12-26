@@ -1,5 +1,10 @@
-sudo pacman -S pyenv nvm discord syncthing
-pamac install slack-desktop
+
+
+#sudo sed -Ei '/EnableAUR/s/^#//' /etc/pamac.conf
+#sudo pacman -S --needed base-devel git
+
+sudo pacman -S pyenv nvm discord syncthing steam
+pamac install slack-desktop vesktop
 pamac remove synology-drive
 systemctl --user enable --now syncthing.service
 

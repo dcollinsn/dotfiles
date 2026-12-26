@@ -1,13 +1,45 @@
 #!/bin/sh
+log() {
+    logger -t 09-timezone -- "$*" 2>/dev/null || :
+}
+
 case "${2:-}" in
-    ''|connectivity-change)
-        wireguard_interfaces=$(ip -o link show up type wireguard) || exit 1
-        if [ -n "$wireguard_interfaces" ]; then
-            printf 'Skipping timezone update: WireGuard interface is up\n'
+    ''|up|dhcp4-change)
+        # NetworkManager provides the active connection ID to dispatcher scripts.
+        if [ "${CONNECTION_ID:-}" = 'Peplink_FFE' ]; then
+            printf 'Skipping timezone update: connected to Peplink_FFE\n'
+            log 'Skipping timezone update: connected to Peplink_FFE'
             exit 0
         fi
-        response=$(curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
-            'https://ipwho.is/?fields=success,timezone.id') || exit 1
+        lookup_ip=$(getent ahostsv4 ipwho.is 2>/dev/null | awk 'NR == 1 { print $1 }')
+        if [ -z "$lookup_ip" ]; then
+            log 'Unable to resolve the timezone lookup host'
+            exit 1
+        fi
+        route_device=$(ip route get "$lookup_ip" 2>/dev/null | awk '
+            {
+                for (field = 1; field < NF; field++) {
+                    if ($field == "dev") {
+                        print $(field + 1)
+                        exit
+                    }
+                }
+            }
+        ')
+        if [ -z "$route_device" ]; then
+            log 'Unable to determine the route for the timezone lookup'
+            exit 1
+        fi
+        if ip -d link show dev "$route_device" 2>/dev/null | grep -q '^[[:space:]]*wireguard[[:space:]]'; then
+            printf 'Skipping timezone update: lookup route uses WireGuard (%s)\n' "$route_device"
+            log "Skipping timezone update: lookup route uses WireGuard ($route_device)"
+            exit 0
+        fi
+        response=$(curl --ipv4 --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+            'https://ipwho.is/?fields=success,timezone.id') || {
+            log 'Timezone lookup request failed'
+            exit 1
+        }
         timezone=$(printf '%s' "$response" | /usr/bin/python3 -c '
 import json
 import sys
@@ -20,10 +52,17 @@ try:
 except (ValueError, KeyError, TypeError) as error:
     sys.exit(f"Timezone lookup failed: {error}")
 print(timezone)
-') || exit 1
+') || {
+            log 'Timezone lookup response was invalid'
+            exit 1
+        }
         printf 'Detected timezone: %s\n' "$timezone"
-        timedatectl set-timezone "$timezone" || exit 1
+        timedatectl set-timezone "$timezone" || {
+            log "Failed to set timezone to $timezone"
+            exit 1
+        }
         printf 'Timezone set to %s\n' "$timezone"
+        log "Timezone set to $timezone"
     ;;
     *)
         printf 'Skipping NetworkManager action: %s\n' "$2"
